@@ -443,6 +443,165 @@ export class GenealogyScene {
           pos: new THREE.Vector3(-width / 2 + 5, t.y + 1.2, t.zCenter),
         });
       });
+    } else if (this.layoutMode === 'geo') {
+      // Sculpted 3D Ancient Near East & Holy Land Relief Atlas (inspired by jangyu-church.github.io/paul)
+      const mapW = 196;
+      const mapH = 132;
+      const segX = 110;
+      const segZ = 76;
+      const geo = new THREE.PlaneGeometry(mapW, mapH, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+
+      const isSea = (x, z) => {
+        const coastX = -24 + Math.sin(z * 0.08) * 3.5 - (z > 14 ? (z - 14) * 1.4 : 0);
+        const inMed = x < coastX && z > -26 + (x < -45 ? -10 : 0) && z < 26;
+        const inCyprus = Math.hypot((x + 42) * 0.85, (z + 14) * 1.6) < 7.2;
+        const inRedSea = (x < -28 && x > -44 && z > 42) || (Math.abs(x + 22 - (z - 36) * 0.25) < 3.2 && z > 34);
+        const inGulf = x > 58 && z > 28 && Math.hypot(x - 74, z - 44) < 22;
+        return (inMed && !inCyprus) || inRedSea || inGulf;
+      };
+
+      const getElev = (x, z) => {
+        if (isSea(x, z)) return -0.65;
+        const ararat = 4.6 * Math.exp(-((x - 36) ** 2 / 480 + (z + 36) ** 2 / 260));
+        const lebanon = 3.2 * Math.exp(-((x + 14) ** 2 / 140 + (z + 20) ** 2 / 180));
+        const judea = 2.4 * Math.exp(-((x + 16) ** 2 / 120 + (z - 14) ** 2 / 240));
+        const sinai = 2.6 * Math.exp(-((x + 34) ** 2 / 140 + (z - 40) ** 2 / 130));
+        const zagros = 4.4 * Math.exp(-((x - 76) ** 2 / 360 + (z - 6) ** 2 / 780));
+        const anatolia = 3.4 * Math.exp(-((x + 52) ** 2 / 520 + (z + 44) ** 2 / 180));
+        const rift = -1.2 * Math.exp(-((x + 8) ** 2 / 16 + (z - 8) ** 2 / 360));
+        const noise =
+          Math.sin(x * 0.13) * Math.cos(z * 0.15) * 0.45 +
+          Math.sin(x * 0.27 + z * 0.21) * 0.22;
+        return Math.max(0.15, (0.65 + ararat + lebanon + judea + sinai + zagros + anatolia + rift + noise) * this.elevScale);
+      };
+
+      const posAttr = geo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const z = posAttr.getZ(i);
+        posAttr.setY(i, getElev(x, z));
+      }
+      geo.computeVertexNormals();
+
+      const texW = 1024;
+      const texH = 688;
+      const c = document.createElement('canvas');
+      c.width = texW;
+      c.height = texH;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(texW, texH);
+      const data = img.data;
+
+      for (let py = 0; py < texH; py++) {
+        const z = (py / texH - 0.5) * mapH;
+        for (let px = 0; px < texW; px++) {
+          const x = (px / texW - 0.5) * mapW;
+          const idx = (py * texW + px) * 4;
+          if (isSea(x, z)) {
+            const shoreDist = Math.min(1, Math.abs(x + 24) / 48);
+            data[idx] = Math.round(32 - shoreDist * 14);
+            data[idx + 1] = Math.round(112 - shoreDist * 38);
+            data[idx + 2] = Math.round(130 - shoreDist * 26);
+            data[idx + 3] = 255;
+          } else {
+            const h = getElev(x, z) / Math.max(0.5, this.elevScale);
+            const t = Math.min(1, h / 5.2);
+            const fertile =
+              Math.exp(-((x + 50) ** 2 / 42 + (z - 36) ** 2 / 260)) +
+              Math.exp(-((x - 42 + z * 0.3) ** 2 / 70 + (z - 4) ** 2 / 900));
+            const f = Math.min(1, fertile * 0.75);
+            const r = 136 + t * 52 - f * 48;
+            const g = 116 + t * 28 + f * 18;
+            const b = 74 + t * 10 - f * 16;
+            const dx = getElev(x + 1.2, z) - getElev(x - 1.2, z);
+            const dz = getElev(x, z + 1.2) - getElev(x, z - 1.2);
+            const shade = Math.max(0.72, Math.min(1.24, 1.0 - dx * 0.14 - dz * 0.1));
+            data[idx] = Math.min(255, Math.max(0, Math.round(r * shade)));
+            data[idx + 1] = Math.min(255, Math.max(0, Math.round(g * shade)));
+            data[idx + 2] = Math.min(255, Math.max(0, Math.round(b * shade)));
+            data[idx + 3] = 255;
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+
+      const toPx = (x, z) => [(x / mapW + 0.5) * texW, (z / mapH + 0.5) * texH];
+      ctx.strokeStyle = 'rgba(72, 168, 184, 0.85)';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(...toPx(20, -40));
+      ctx.quadraticCurveTo(...toPx(28, -10), ...toPx(52, 14));
+      ctx.lineTo(...toPx(64, 30));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(...toPx(36, -38));
+      ctx.quadraticCurveTo(...toPx(52, -12), ...toPx(60, 14));
+      ctx.lineTo(...toPx(66, 30));
+      ctx.stroke();
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(...toPx(-52, 26));
+      ctx.quadraticCurveTo(...toPx(-50, 44), ...toPx(-54, 62));
+      ctx.stroke();
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(...toPx(-9, -12));
+      ctx.lineTo(...toPx(-9, 18));
+      ctx.stroke();
+      ctx.fillStyle = '#338fa3';
+      ctx.beginPath();
+      ctx.ellipse(...toPx(-9, 19), 5, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(...toPx(-9, -11), 4, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const mapTex = new THREE.CanvasTexture(c);
+      mapTex.colorSpace = THREE.SRGBColorSpace;
+      mapTex.anisotropy = 8;
+
+      const mat = new THREE.MeshStandardMaterial({
+        map: mapTex,
+        roughness: 0.86,
+        metalness: 0.05,
+      });
+      const terrainMesh = new THREE.Mesh(geo, mat);
+      terrainMesh.position.y = -0.35;
+      this.terraceGroup.add(terrainMesh);
+
+      const frameGeo = new THREE.BoxGeometry(mapW + 2.4, 1.4, mapH + 2.4);
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: '#203330',
+        roughness: 0.7,
+        metalness: 0.3,
+      });
+      const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+      frameMesh.position.y = -1.25;
+      this.terraceGroup.add(frameMesh);
+
+      terraceMeta.forEach(({ region }) => {
+        if (!region) return;
+        const el = document.createElement('div');
+        el.className = 'reg-lb house-lb';
+        el.style.setProperty('--hc', region.color);
+        el.textContent = region.label;
+        this.regionLayer.appendChild(el);
+        this.regionEls.push({
+          el,
+          pos: new THREE.Vector3(region.x, 1.0, region.z - 6.8),
+        });
+      });
+
+      const seaEl = document.createElement('div');
+      seaEl.className = 'reg-lb era-lb';
+      seaEl.innerHTML = `<em>MEDITERRANEAN SEA</em><span>지 중 해</span>`;
+      this.regionLayer.appendChild(seaEl);
+      this.regionEls.push({
+        el: seaEl,
+        pos: new THREE.Vector3(-56, 0.5, 4),
+      });
     } else if (this.layoutMode === 'radial') {
       terraceMeta.forEach((t) => {
         const ringGeo = new THREE.RingGeometry(t.radius - 0.18, t.radius + 0.18, 96);
@@ -516,6 +675,15 @@ export class GenealogyScene {
         const c1 = new THREE.Vector3(pA.x, pA.y + 0.25, midZ);
         const c2 = new THREE.Vector3(pB.x, pB.y + 0.25, midZ);
         curve = new THREE.CubicBezierCurve3(pA, c1, c2, pB);
+      } else if (this.layoutMode === 'geo') {
+        const dist = pA.distanceTo(pB);
+        const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+        mid.y += Math.min(18, 2.2 + dist * 0.18);
+        curve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(a.x, a.y + 0.8, a.z),
+          mid,
+          new THREE.Vector3(b.x, b.y + 0.8, b.z)
+        );
       } else {
         const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
         mid.y += Math.min(5, 1.2 + pA.distanceTo(pB) * 0.08);
@@ -791,6 +959,16 @@ export class GenealogyScene {
   }
 
   fitLineage() {
+    if (this.layoutMode === 'geo') {
+      // Grand overview of the sculpted Ancient Near East & Holy Land 3D relief map
+      const focus = new THREE.Vector3(2, 1.5, 4);
+      const camPos =
+        this.viewMode === '2d'
+          ? new THREE.Vector3(2, 185, 4.5)
+          : new THREE.Vector3(2, 108, 128);
+      this._animateCamera(camPos, focus, 820);
+      return;
+    }
     if (!this.nodePos.size) return;
     const box = new THREE.Box3();
     this.nodePos.forEach((p) => box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z)));

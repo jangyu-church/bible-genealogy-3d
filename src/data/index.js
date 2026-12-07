@@ -122,6 +122,33 @@ const HOUSE_ORDER = [
 ];
 const HOUSE_RANK = new Map(HOUSE_ORDER.map((h, i) => [h, i]));
 
+// Ancient Near East & Holy Land 3D Map Anchor Regions (X: West→East [-90..+90], Z: North→South [-58..+58])
+export const HOLY_LAND_REGIONS = [
+  { id: 'rome_asia', label: '소아시아 · 로마', en: 'ASIA MINOR & ROME', x: -66, z: -38, color: '#9b7be6' },
+  { id: 'haran', label: '아람 · 하란', en: 'ARAM · HARAN', x: 8, z: -36, color: '#5fa8d3' },
+  { id: 'ararat', label: '아라랏 · 앗수르', en: 'ARARAT · ASSYRIA', x: 38, z: -34, color: '#d98a5b' },
+  { id: 'galilee', label: '갈릴리 · 나사렛', en: 'GALILEE · NAZARETH', x: -16, z: -12, color: '#9b7be6' },
+  { id: 'samaria', label: '사마리아 (북이스라엘)', en: 'SAMARIA · ISRAEL', x: -12, z: 2, color: '#e0895e' },
+  { id: 'jerusalem', label: '예루살렘 · 베들레헴', en: 'JERUSALEM · JUDAH', x: -16, z: 18, color: '#f0b85c' },
+  { id: 'moab_edom', label: '모압 · 에돔 (요단 동편)', en: 'MOAB & EDOM', x: 6, z: 24, color: '#b58d5e' },
+  { id: 'egypt_sinai', label: '애굽 · 시내 광야', en: 'EGYPT & SINAI', x: -50, z: 36, color: '#4eb88b' },
+  { id: 'babylon_ur', label: '바벨론 · 갈대아 우르', en: 'BABYLON · UR', x: 48, z: 10, color: '#cfa15a' },
+  { id: 'persia', label: '페르시아 · 수산', en: 'PERSIA · SUSA', x: 72, z: 22, color: '#7b9ed9' },
+];
+
+function getPersonRegionId(p) {
+  if (['paul', 'timothy', 'barnabas', 'john_mark'].includes(p.id)) return 'rome_asia';
+  if (['esther', 'mordecai'].includes(p.id)) return 'persia';
+  if (['daniel', 'ezekiel', 'jeconiah', 'shealtiel', 'nimrod', 'cush', 'abraham', 'terah', 'haran', 'nahor_sr', 'serug', 'reu', 'peleg', 'eber', 'shelah', 'arpachshad', 'shem'].includes(p.id)) return 'babylon_ur';
+  if (['adam', 'eve', 'cain', 'abel', 'enoch_cain', 'irad', 'mehujael', 'methushael', 'lamech_cain', 'jabal', 'jubal', 'tubalcain', 'seth', 'enosh', 'kenan', 'mahalalel', 'jared', 'enoch_seth', 'methuselah', 'lamech_seth', 'noah', 'japheth', 'tobit', 'tobias'].includes(p.id)) return 'ararat';
+  if (['nahor_jr', 'bethuel', 'laban', 'rebekah', 'leah', 'rachel', 'bilhah', 'zilpah'].includes(p.id)) return 'haran';
+  if (['lot', 'moab', 'ammon', 'ruth', 'esau', 'ishmael', 'hagar', 'keturah', 'midian', 'reuben', 'gad', 'jephthah'].includes(p.id)) return 'moab_edom';
+  if (['joseph_ot', 'moses', 'aaron', 'miriam', 'amram', 'jochebed', 'levi', 'gershon', 'kohath', 'merari', 'eleazar', 'phinehas', 'ithamar', 'ham', 'mizraim', 'ephraim', 'manasseh_tribe', 'oholiab'].includes(p.id)) return 'egypt_sinai';
+  if (['jesus', 'mary', 'joseph_nt', 'james_brother', 'jude_brother', 'peter', 'andrew', 'zebedee', 'james_zebedee', 'john_apostle', 'philip_ap', 'bartholomew', 'matthew', 'thomas', 'james_alphaeus', 'thaddaeus', 'simon_zealot', 'judas_iscariot', 'matthias', 'mary_magdalene', 'mary_bethany', 'mary_alphaeus', 'mary_mark', 'herod_antipas', 'herodias', 'herod_philip2', 'salome_herod', 'zebulun', 'naphtali', 'asher', 'dan'].includes(p.id)) return 'galilee';
+  if (p.house === 'israel_kings' || ['elijah', 'elisha', 'deborah', 'gideon', 'joshua', 'tola', 'elon_judge', 'issachar', 'samuel', 'eli'].includes(p.id)) return 'samaria';
+  return 'jerusalem';
+}
+
 export function computeLayoutPositions(activeIds, layoutMode = 'tree', elevScale = 1.0) {
   const activePeople = [...activeIds]
     .map((id) => PERSON_MAP.get(id))
@@ -129,6 +156,36 @@ export function computeLayoutPositions(activeIds, layoutMode = 'tree', elevScale
 
   const positions = new Map();
   const terraceMeta = []; // For rendering sculpted era steps in the 3D scene
+
+  if (layoutMode === 'geo') {
+    const regionMap = new Map(HOLY_LAND_REGIONS.map((r) => [r.id, r]));
+    const buckets = new Map();
+    activePeople.forEach((p) => {
+      const rid = getPersonRegionId(p);
+      if (!buckets.has(rid)) buckets.set(rid, []);
+      buckets.get(rid).push(p);
+    });
+
+    HOLY_LAND_REGIONS.forEach((reg) => {
+      terraceMeta.push({ region: reg });
+      const list = buckets.get(reg.id) || [];
+      list.sort((a, b) => a.year - b.year);
+      const cols = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(list.length * 1.25))));
+      const rows = Math.ceil(list.length / cols);
+
+      list.forEach((p, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const dx = (col - (cols - 1) / 2) * 8.6;
+        const dz = (row - (rows - 1) / 2) * 5.8;
+        const x = reg.x + dx;
+        const z = reg.z + dz;
+        const landY = (p.house === 'messiah' ? 3.2 : 1.9) * elevScale + (p.id === 'jesus' ? 1.4 * elevScale : 0);
+        positions.set(p.id, { x, y: landY, z });
+      });
+    });
+    return { positions, terraceMeta };
+  }
 
   if (layoutMode === 'radial') {
     // Clean non-overlapping concentric rings grouped by era (radius) and house (sector)
