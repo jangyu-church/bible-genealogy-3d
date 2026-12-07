@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>성경 인물 3D 계보도 — 창조부터 예수 그리스도와 사도들까지</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@500;700;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28">
+          <defs>
+            <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#223e39" />
+              <stop offset="100%" stop-color="#101f1d" />
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="7" fill="url(#bgGrad)" stroke="#9d7f52" stroke-width="1.2" />
+          <path d="M16 5 L16 27 M16 11 C11 11 9 14 9 18 M16 14 C21 14 23 17 23 21" fill="none" stroke="#e5b96f" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="16" cy="6" r="2.2" fill="#f3efe4" />
+          <circle cx="9" cy="18.5" r="1.8" fill="#5fa8d3" />
+          <circle cx="23" cy="21.5" r="1.8" fill="#4eb88b" />
+          <circle cx="16" cy="26.2" r="2.4" fill="#e5b96f" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <strong class="brand-title">성경 인물 계보도</strong>
+        <span class="brand-sub">BIBLICAL GENEALOGY 3D ATLAS</span>
+      </div>
+    </div>
+
+    <nav id="tabs" class="tabs" aria-label="성경 계보 분류"></nav>
+
+    <div class="top-actions">
+      <button type="button" id="btnSources" class="util-btn">자료</button>
+      <button type="button" id="btnHelp" class="util-btn">도움말</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="stage" aria-label="3D 성경 계보도 캔버스">
+      <div id="canvasHost" class="canvas-host"></div>
+      <div id="regionLayer" class="region-layer" aria-hidden="true"></div>
+      <div id="labelLayer" class="label-layer"></div>
+
+      <!-- Top-left editorial title & legend -->
+      <div class="hero-overlay">
+        <div id="heroEyebrow" class="hero-eyebrow">GENESIS – REVELATION</div>
+        <h1 id="heroTitle" class="hero-title">성경 전체 인물 계보도</h1>
+        <p id="heroMeta" class="hero-meta">창 1장 – 계 22장 · 창조부터 초대교회까지</p>
+
+        <div class="legend" aria-label="계보 연결선 범례">
+          <span class="leg-item"><i class="leg-line solid-gold"></i>메시아 혈통</span>
+          <span class="leg-item"><i class="leg-line solid-house"></i>직계 혈통</span>
+          <span class="leg-item"><i class="leg-line dashed-legal"></i>법적·입양</span>
+          <span class="leg-item"><i class="leg-line dashed-spouse"></i>혼인</span>
+          <span class="leg-item"><i class="leg-line dashed-kin"></i>친족·사역</span>
+        </div>
+      </div>
+
+      <!-- Bottom-left 3D view & layer tools -->
+      <div class="tools" role="toolbar" aria-label="3D 보기 도구">
+        <div class="tool-row">
+          <button type="button" id="btnFit" class="t-btn">전체</button>
+          <button type="button" id="btnViewMode" class="t-btn active" aria-pressed="true">3D</button>
+        </div>
+
+        <div class="seg-group" aria-label="3D 배치 방식">
+          <span class="seg-lbl">배치</span>
+          <button type="button" class="seg-btn active" data-layout="terrain">지형</button>
+          <button type="button" class="seg-btn" data-layout="radial">방사</button>
+          <button type="button" class="seg-btn" data-layout="timeline">연대기</button>
+        </div>
+
+        <div class="seg-group" aria-label="입체 높이">
+          <span class="seg-lbl">높이</span>
+          <button type="button" class="seg-btn" data-elev="0.45">낮게</button>
+          <button type="button" class="seg-btn active" data-elev="1.0">보통</button>
+          <button type="button" class="seg-btn" data-elev="1.75">높게</button>
+        </div>
+
+        <div class="tool-row">
+          <button type="button" id="btnOrig" class="t-btn" aria-pressed="false">원어·영문</button>
+          <button type="button" id="btnRegions" class="t-btn active" aria-pressed="true">가문 구역</button>
+        </div>
+      </div>
+
+      <!-- Bottom-center animated lineage tour player -->
+      <div class="player-wrap">
+        <div class="player" aria-label="계보 따라가기 재생기">
+          <button type="button" id="btnPrev" class="p-icon" title="이전 인물" aria-label="이전 인물">⏮</button>
+          <button type="button" id="btnPlay" class="p-play">▶ 따라가기</button>
+          <button type="button" id="btnNext" class="p-icon" title="다음 인물" aria-label="다음 인물">⏭</button>
+          <div id="scrubber" class="scrubber" role="group" aria-label="계보 단계"></div>
+          <span id="tourCounter" class="p-counter">1 / 20</span>
+          <button type="button" id="btnSpeed" class="p-speed" title="재생 속도 전환">1×</button>
+        </div>
+        <div class="hint">끌어서 회전 · 오른쪽 끌기로 이동 · 휠로 확대/축소 · 인물 클릭 시 직계 선조와 후손 강조</div>
+      </div>
+    </section>
+
+    <aside class="sidebar" aria-label="성경 인물 및 계보 상세 정보">
+      <!-- Search & Translation / Canon controls -->
+      <div class="search-box">
+        <div class="search-input-wrap">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="인물·별칭·지파·역본 검색 (예: 다윗, 바오로, 이사악)"
+            autocomplete="off"
+          />
+          <button type="button" id="btnClearSearch" class="search-clear" hidden aria-label="검색 지우기">✕</button>
+        </div>
+        <div id="searchResults" class="search-results" hidden></div>
+
+        <div class="mode-bar" aria-label="역본 및 경전 범위 설정">
+          <div class="mini-seg" role="group" aria-label="한국어 역본 표기">
+            <span class="mini-lbl">표기</span>
+            <button type="button" class="mini-btn active" data-trans="krv">개역개정</button>
+            <button type="button" class="mini-btn" data-trans="catholic">가톨릭</button>
+          </div>
+          <div class="mini-seg" role="group" aria-label="경전 범위">
+            <span class="mini-lbl">경전</span>
+            <button type="button" class="mini-btn active" data-canon="66">66권</button>
+            <button type="button" class="mini-btn" data-canon="73">73권·중간사</button>
+          </div>
+          <button type="button" id="btnPathToggle" class="mini-action" aria-expanded="false">관계 찾기</button>
+        </div>
+
+        <!-- Shortest Genealogical Path Finder (find_connection) -->
+        <div id="pathFinder" class="path-finder" hidden>
+          <div class="pf-row">
+            <select id="pfFrom" aria-label="출발 인물"></select>
+            <span class="pf-arrow">↔</span>
+            <select id="pfTo" aria-label="도착 인물"></select>
+          </div>
+          <div class="pf-presets">
+            <button type="button" class="pf-preset" data-pair="moses,david">모세↔다윗</button>
+            <button type="button" class="pf-preset" data-pair="abraham,herod_great">아브라함↔헤롯</button>
+            <button type="button" class="pf-preset" data-pair="jacob,paul">야곱↔바울</button>
+            <button type="button" class="pf-preset" data-pair="david,jesus">다윗↔예수</button>
+            <button type="button" id="btnPathClear" class="pf-clear">해제</button>
+          </div>
+          <div id="pfResult" class="pf-result"></div>
+        </div>
+      </div>
+
+      <!-- Lineage overview & Word Study -->
+      <section id="lineageHead" class="lineage-head"></section>
+
+      <!-- Selected Person Detail Card -->
+      <section id="personDetail" class="person-detail"></section>
+
+      <!-- House Filter Chips -->
+      <section class="house-filter-sec">
+        <div class="sec-bar">
+          <span class="sec-title">가문·지파별 분류</span>
+          <span id="listCount" class="sec-count"></span>
+        </div>
+        <div id="houseChips" class="house-chips"></div>
+      </section>
+
+      <!-- Chronological / Lineage Person Timeline List -->
+      <section class="list-sec">
+        <ol id="personList" class="person-list"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Sources & Criteria Modal -->
+  <dialog id="dlgSources" class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow">SOURCES &amp; BIBLICAL BASIS</div>
+        <h2>자료와 기준</h2>
+      </div>
+      <button type="button" class="modal-close" data-close>닫기 ✕</button>
+    </div>
+    <div class="modal-body">
+      <h3>1. 성경 본문 및 다역본 인명 표기</h3>
+      <p>
+        기본 표기는 대한성서공회 <strong>개역개정판(KRV/GAE)</strong>을 따르며, 사이드바 상단에서
+        <strong>가톨릭 성경(2005)/공동번역</strong> 표기(예: 이삭↔이사악, 바울↔바오로, 에브라임↔에프라임, 마태↔마태오)로 실시간 전환하고 개명·별칭(아브람→아브라함, 사래→사라 등)까지 통합 검색할 수 있습니다.
+      </p>
+      <h3>2. 경전 범위(66권/73권) 및 주요 계보 구성</h3>
+      <ul>
+        <li><strong>개신교 66권 / 가톨릭 73권·중간사 전환:</strong> 73권 모드를 활성화하면 제2경전(마카베오기 상·하, 토빗기)의 <strong>하스몬(마카베오) 왕조</strong>(형제 순차 승계: 유다→요나탄→시몬→히르카노스→마리암네 1세)와 <strong>토빗 가문</strong>이 3D 계보에 편입됩니다.</li>
+        <li><strong>마태복음 1장 vs 누가복음 3장 이중 계보:</strong> 다윗 이후 솔로몬/나단, 여고냐/네리, 아비훗/레사, 야곱/헬리 분기와 요람→웃시야 3왕 생략, 요셉→예수 <strong>법적 부친(legal)</strong> 엣지를 분리 표시하며 해석 노트를 제공합니다.</li>
+        <li><strong>동명이인 정밀 분리 &amp; 헤롯 가문 족내혼:</strong> 마리아 7인, 야고보 3인, 아비가일 2인(다윗의 아내 vs 누이)을 고유 ID로 분리하고, 아리스토불루스 4세·헤로디아·살로메·버니게·드루실라까지 헤롯 가문 순환 혼인 고리를 구현했습니다.</li>
+      </ul>
+      <h3>3. 3D 공간 설계</h3>
+      <p>
+        <strong>지형(Terrain)</strong> 모드는 시대(Z축)와 가문·지파(X축) 위에 언약적 중요도를 높이(Y축)로 표현하며,
+        <strong>방사(Radial)</strong> 모드는 세대 확장을 성좌 링으로, <strong>연대기(Timeline)</strong> 모드는 동시대 인물(예: 아합과 엘리야, 히스기야와 이사야)을 나란히 비교할 수 있게 배치합니다.
+      </p>
+    </div>
+  </dialog>
+
+  <!-- Help Modal -->
+  <dialog id="dlgHelp" class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow">HOW TO USE</div>
+        <h2>사용 안내</h2>
+      </div>
+      <button type="button" class="modal-close" data-close>닫기 ✕</button>
+    </div>
+    <div class="modal-body">
+      <h3>3D 화면 조작</h3>
+      <ul>
+        <li><strong>회전:</strong> 마우스 왼쪽 버튼 끌기 (모바일 한 손가락 끌기)</li>
+        <li><strong>이동:</strong> 마우스 오른쪽 버튼 끌기 (모바일 두 손가락 끌기)</li>
+        <li><strong>확대·축소:</strong> 마우스 휠 (모바일 두 손가락 벌리기/오므리기)</li>
+        <li><strong>인물 선택:</strong> 3D 노드 또는 이름표를 클릭하면 카메라가 부드럽게 이동하며 <strong>직계 선조와 후손 전체 경로</strong>가 빛납니다.</li>
+      </ul>
+      <h3>상단 계보 탭 &amp; 따라가기</h3>
+      <ul>
+        <li>상단의 7개 탭(<code>전체</code>, <code>메시아 계보</code>, <code>창조·노아</code>, <code>족장 가문</code>, <code>12지파·레위</code>, <code>왕조 계보</code>, <code>신약 가문</code>)으로 원하는 분류만 집중해서 볼 수 있습니다.</li>
+        <li>하단의 <strong>▶ 따라가기</strong> 버튼을 누르면 빛의 구체가 계보를 따라 이동하며 핵심 인물을 순서대로 해설합니다.</li>
+        <li>좌측 하단 도구에서 <strong>지형 / 방사 / 연대기</strong> 배치 전환, <strong>2D / 3D</strong> 시점 전환, <strong>원어·영문</strong> 이름 표시를 자유롭게 조절하세요.</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
