@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>성경 인물 3D 계보도 — 창조부터 예수 그리스도와 사도들까지</title>
+  <meta name="description" content="창조부터 예수 그리스도와 사도들까지 성경 인물 전체를 계보·가문·12지파별로 탐색하는 3D 계보도" />
+  <meta name="theme-color" content="#101d1b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="성경 계보도" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -40,6 +48,7 @@
     <nav id="tabs" class="tabs" aria-label="성경 계보 분류"></nav>
 
     <div class="top-actions">
+      <button type="button" id="btnInstall" class="install-cta">앱으로 받기</button>
       <button type="button" id="btnSources" class="util-btn">자료</button>
       <button type="button" id="btnHelp" class="util-btn">도움말</button>
     </div>
@@ -227,6 +236,62 @@
         <li>상단의 7개 탭(<code>전체</code>, <code>메시아 계보</code>, <code>창조·노아</code>, <code>족장 가문</code>, <code>12지파·레위</code>, <code>왕조 계보</code>, <code>신약 가문</code>)으로 원하는 분류만 집중해서 볼 수 있습니다.</li>
         <li>하단의 <strong>▶ 따라가기</strong> 버튼을 누르면 빛의 구체가 계보를 따라 이동하며 핵심 인물을 순서대로 해설합니다.</li>
         <li>좌측 하단 도구에서 <strong>지형 / 방사 / 연대기</strong> 배치 전환, <strong>2D / 3D</strong> 시점 전환, <strong>원어·영문</strong> 이름 표시를 자유롭게 조절하세요.</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <!-- Install App / Desktop & Mobile Shortcut Modal -->
+  <dialog id="dlgInstall" class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow">INSTALL APP · DESKTOP &amp; SMARTPHONE</div>
+        <h2>바탕화면 · 스마트폰 앱으로 받기</h2>
+      </div>
+      <button type="button" class="modal-close" data-close>닫기 ✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="installStatus" class="install-status">
+        PC 바탕화면이나 스마트폰 홈 화면에 앱 아이콘을 추가해두면 브라우저 주소 입력 없이 한 번의 터치·클릭으로 바로 열 수 있습니다.
+      </p>
+
+      <div class="install-actions">
+        <button type="button" id="btnNativeInstall" class="inst-primary" hidden>
+          ✨ 지금 바로 앱으로 설치하기
+        </button>
+        <button type="button" id="btnDownloadShortcut" class="inst-secondary">
+          💻 PC 바탕화면 바로가기(.url) 내려받기
+        </button>
+        <button type="button" id="btnCopyLink" class="inst-secondary">
+          🔗 앱 주소 복사하기
+        </button>
+      </div>
+
+      <div class="qr-card">
+        <img
+          id="qrImg"
+          src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&bgcolor=f3efe4&color=101d1b&data=https%3A%2F%2Fjangyu-church.github.io%2Fbible-genealogy-3d%2F"
+          alt="스마트폰으로 성경 인물 3D 계보도 열기 QR코드"
+          width="116"
+          height="116"
+          loading="lazy"
+        />
+        <div class="qr-info">
+          <strong>📱 스마트폰으로 바로 열기</strong>
+          <p>스마트폰 카메라로 QR코드를 비추면 앱 페이지가 바로 열립니다. 열린 화면에서 홈 화면에 추가해 앱처럼 사용하세요.</p>
+          <code class="qr-url">https://jangyu-church.github.io/bible-genealogy-3d/</code>
+        </div>
+      </div>
+
+      <h3>📱 스마트폰 홈 화면에 추가하는 법</h3>
+      <ul>
+        <li><strong>안드로이드 (Chrome / 삼성 인터넷):</strong> 우측 상단(또는 하단) 메뉴(<code>⋮</code> 또는 <code>≡</code>) → <strong>홈 화면에 추가</strong> 또는 <strong>앱 설치</strong> 선택</li>
+        <li><strong>아이폰 / 아이패드 (Safari):</strong> 하단 가운데 <strong>공유 버튼(□↑)</strong> → 아래로 스크롤하여 <strong>홈 화면에 추가</strong> 선택 → 우측 상단 <strong>추가</strong></li>
+      </ul>
+
+      <h3>💻 PC 바탕화면에 설치하는 법</h3>
+      <ul>
+        <li><strong>Chrome / Edge (권장):</strong> 주소창 오른쪽 끝의 <strong>설치 아이콘(⊕ / 모니터↓)</strong>을 클릭하거나 위 <strong>앱으로 설치하기</strong> 버튼을 누르면 바탕화면·시작 메뉴에 앱이 생성됩니다.</li>
+        <li><strong>바로가기 파일 방식:</strong> 위의 <strong>PC 바탕화면 바로가기(.url) 내려받기</strong>를 눌러 바탕화면에 저장하면 더블클릭만으로 바로 실행됩니다.</li>
       </ul>
     </div>
   </dialog>

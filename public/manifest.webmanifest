@@ -1,0 +1,26 @@
+{
+  "name": "성경 인물 3D 계보도",
+  "short_name": "성경 계보도",
+  "description": "창조부터 예수 그리스도와 사도들까지 — 3D 성경 인물·가문·지파 계보도",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1513",
+  "theme_color": "#101d1b",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

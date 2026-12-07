@@ -61,10 +61,16 @@ const els = {
   pfTo: document.getElementById('pfTo'),
   pfResult: document.getElementById('pfResult'),
   btnPathClear: document.getElementById('btnPathClear'),
+  btnInstall: document.getElementById('btnInstall'),
   btnSources: document.getElementById('btnSources'),
   btnHelp: document.getElementById('btnHelp'),
+  dlgInstall: document.getElementById('dlgInstall'),
   dlgSources: document.getElementById('dlgSources'),
   dlgHelp: document.getElementById('dlgHelp'),
+  btnNativeInstall: document.getElementById('btnNativeInstall'),
+  btnDownloadShortcut: document.getElementById('btnDownloadShortcut'),
+  btnCopyLink: document.getElementById('btnCopyLink'),
+  installStatus: document.getElementById('installStatus'),
 };
 
 const scene = new GenealogyScene(
@@ -731,15 +737,80 @@ els.btnClearSearch.addEventListener('click', () => {
 });
 
 // Modals
+els.btnInstall.addEventListener('click', () => els.dlgInstall.showModal());
 els.btnSources.addEventListener('click', () => els.dlgSources.showModal());
 els.btnHelp.addEventListener('click', () => els.dlgHelp.showModal());
 document.querySelectorAll('[data-close]').forEach((btn) => {
   btn.addEventListener('click', () => btn.closest('dialog')?.close());
 });
-[els.dlgSources, els.dlgHelp].forEach((dlg) => {
+[els.dlgInstall, els.dlgSources, els.dlgHelp].forEach((dlg) => {
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) dlg.close();
   });
+});
+
+// ===== PWA INSTALL, SHORTCUT DOWNLOAD & SERVICE WORKER =====
+const LIVE_URL = 'https://jangyu-church.github.io/bible-genealogy-3d/';
+let deferredPrompt = null;
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+  els.btnInstall.textContent = '✓ 앱 실행 중';
+  els.btnInstall.classList.add('installed');
+  els.installStatus.textContent = '현재 설치된 독립 앱 모드로 실행 중입니다. 다른 기기에도 QR코드나 주소 복사로 공유할 수 있습니다.';
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  els.btnNativeInstall.hidden = false;
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  els.btnNativeInstall.hidden = true;
+  els.btnInstall.textContent = '✓ 앱 설치됨';
+  els.btnInstall.classList.add('installed');
+  els.installStatus.textContent = '앱 설치가 완료되었습니다! 바탕화면 또는 홈 화면의 아이콘으로 바로 실행할 수 있습니다.';
+});
+
+els.btnNativeInstall.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+});
+
+els.btnDownloadShortcut.addEventListener('click', () => {
+  const targetUrl = location.hostname === 'localhost' ? LIVE_URL : location.href;
+  const content = `[InternetShortcut]\r\nURL=${targetUrl}\r\n`;
+  const blob = new Blob([content], { type: 'application/internet-shortcut' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '성경 인물 3D 계보도.url';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+});
+
+els.btnCopyLink.addEventListener('click', async () => {
+  const targetUrl = location.hostname === 'localhost' ? LIVE_URL : location.href;
+  try {
+    await navigator.clipboard.writeText(targetUrl);
+    const orig = els.btnCopyLink.textContent;
+    els.btnCopyLink.textContent = '✓ 주소가 복사되었습니다!';
+    setTimeout(() => {
+      els.btnCopyLink.textContent = orig;
+    }, 2000);
+  } catch {
+    prompt('아래 주소를 복사해 주세요:', targetUrl);
+  }
 });
 
 // Boot!
