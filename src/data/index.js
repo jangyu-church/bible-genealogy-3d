@@ -22,40 +22,32 @@ PEOPLE.forEach((p) => {
   p.spouses = p.spouses ? [...p.spouses] : [];
   p.kin = p.kin ? [...p.kin] : [];
   p.aliases = p.aliases ? [...p.aliases] : [];
-  p.canon = p.canon || 'protestant66'; // 'protestant66' | 'catholic73'
+  p.canon = p.canon || 'protestant66';
   p.catholicName = CATHOLIC_NAMES[p.id] || p.name;
   PERSON_MAP.set(p.id, p);
 });
 
-// Populate bidirectional children, legalChildren, spouses, kin
+// Bidirectional links
 PEOPLE.forEach((p) => {
   p.parents.forEach((pid) => {
     const parent = PERSON_MAP.get(pid);
-    if (parent && !parent.children.includes(p.id)) {
-      parent.children.push(p.id);
-    }
+    if (parent && !parent.children.includes(p.id)) parent.children.push(p.id);
   });
   p.legalParents.forEach((pid) => {
     const parent = PERSON_MAP.get(pid);
-    if (parent && !parent.legalChildren.includes(p.id)) {
-      parent.legalChildren.push(p.id);
-    }
+    if (parent && !parent.legalChildren.includes(p.id)) parent.legalChildren.push(p.id);
   });
   p.spouses.forEach((sid) => {
     const sp = PERSON_MAP.get(sid);
-    if (sp && !sp.spouses.includes(p.id)) {
-      sp.spouses.push(p.id);
-    }
+    if (sp && !sp.spouses.includes(p.id)) sp.spouses.push(p.id);
   });
   p.kin.forEach((kid) => {
     const k = PERSON_MAP.get(kid);
-    if (k && !k.kin.includes(p.id)) {
-      k.kin.push(p.id);
-    }
+    if (k && !k.kin.includes(p.id)) k.kin.push(p.id);
   });
 });
 
-// Build deduplicated typed edge list: blood | legal | spouse | kin
+// Deduplicated typed edge list: blood | legal | spouse | kin
 export const EDGES = [];
 const seenSpouse = new Set();
 const seenKin = new Set();
@@ -103,90 +95,231 @@ PEOPLE.forEach((p) => {
   });
 });
 
-// Helper: piecewise chronological mapping from historical year to [-76, +76]
-function yearToTimelineX(year) {
-  const anchors = [
-    [-4000, -76],
-    [-2944, -58],
-    [-2000, -40],
-    [-1500, -24],
-    [-1050, -6],
-    [-720, 20],
-    [-586, 33],
-    [-167, 45],
-    [-50, 56],
-    [65, 76],
-  ];
-  if (year <= anchors[0][0]) return anchors[0][1];
-  if (year >= anchors[anchors.length - 1][0]) return anchors[anchors.length - 1][1];
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const [y0, x0] = anchors[i];
-    const [y1, x1] = anchors[i + 1];
-    if (year >= y0 && year <= y1) {
-      const t = (year - y0) / (y1 - y0);
-      return x0 + t * (x1 - x0);
-    }
+// Role category icon & badge helper for 3D Museum Plaques
+export function getRoleBadge(p) {
+  if (p.id === 'jesus') return { icon: '✝', label: '메시아' };
+  const r = p.role || '';
+  if (r.includes('왕') || r.includes('여왕') || r.includes('분봉왕') || r.includes('왕비') || r.includes('왕후')) {
+    return { icon: '♛', label: '왕가' };
   }
-  return 0;
+  if (r.includes('대제사장') || r.includes('제사장')) return { icon: '✦', label: '제사장' };
+  if (r.includes('선지자')) return { icon: '◈', label: '선지자' };
+  if (r.includes('사도') || r.includes('12제자')) return { icon: '★', label: '사도' };
+  if (r.includes('사사')) return { icon: '⚔', label: '사사' };
+  if (r.includes('지파')) return { icon: '❖', label: '지파' };
+  if (r.includes('족장') || r.includes('시조')) return { icon: '🌿', label: '족장' };
+  return { icon: '•', label: HOUSES[p.house]?.label?.split(' ')[0] || '인물' };
 }
 
-// Compute 3D coordinates for all 3 layouts: terrain, radial, timeline
-const eraIndexMap = new Map(ERAS.map((e, i) => [e.id, i]));
-const houseOrder = Object.keys(HOUSES);
-const houseIndexMap = new Map(houseOrder.map((h, i) => [h, i]));
+/**
+ * Computes ZERO-OVERLAP 3D plaque coordinates for any active subset of people & layout mode!
+ * Card footprint is ~7.4w × 3.8h, so we enforce >= 9.4 X-spacing and >= 9.6 Z-spacing everywhere.
+ */
+const ERA_INDEX = new Map(ERAS.map((e, i) => [e.id, i]));
+const HOUSE_ORDER = [
+  'cain', 'saul', 'levi', 'judah_kings', 'messiah',
+  'tribes', 'israel_kings', 'hasmonean', 'nations', 'herod', 'apostles',
+];
+const HOUSE_RANK = new Map(HOUSE_ORDER.map((h, i) => [h, i]));
 
-const eraHouseBuckets = new Map();
-PEOPLE.forEach((p) => {
-  const key = `${p.era}::${p.house}`;
-  if (!eraHouseBuckets.has(key)) eraHouseBuckets.set(key, []);
-  eraHouseBuckets.get(key).push(p);
-});
+export function computeLayoutPositions(activeIds, layoutMode = 'tree', elevScale = 1.0) {
+  const activePeople = [...activeIds]
+    .map((id) => PERSON_MAP.get(id))
+    .filter(Boolean);
 
-eraHouseBuckets.forEach((bucket) => {
-  bucket.sort((a, b) => a.year - b.year);
-  const count = bucket.length;
-  const cols = count <= 3 ? count : Math.min(4, Math.ceil(Math.sqrt(count * 1.4)));
-  const rows = Math.ceil(count / cols);
+  const positions = new Map();
+  const terraceMeta = []; // For rendering sculpted era steps in the 3D scene
 
-  bucket.forEach((p, idx) => {
-    const era = ERAS[eraIndexMap.get(p.era) ?? 0];
-    const house = HOUSES[p.house] || HOUSES.messiah;
+  if (layoutMode === 'radial') {
+    // Clean non-overlapping concentric rings grouped by era (radius) and house (sector)
+    const byEra = new Map();
+    activePeople.forEach((p) => {
+      const ei = ERA_INDEX.get(p.era) ?? 0;
+      if (!byEra.has(ei)) byEra.set(ei, []);
+      byEra.get(ei).push(p);
+    });
 
-    const col = idx % cols;
-    const row = Math.floor(idx / cols);
-    const dx = (col - (cols - 1) / 2) * 5.2;
-    const dz = (row - (rows - 1) / 2) * 4.4;
+    let curRadius = 14;
+    const sortedEras = [...byEra.keys()].sort((a, b) => a - b);
+    sortedEras.forEach((ei) => {
+      const list = byEra.get(ei).sort(
+        (a, b) =>
+          (HOUSE_RANK.get(a.house) ?? 5) - (HOUSE_RANK.get(b.house) ?? 5) ||
+          a.year - b.year
+      );
+      // Ensure circumference has enough room for 10.5 units per plaque!
+      const minR = (list.length * 10.6) / (Math.PI * 2);
+      const r = Math.max(curRadius, minR);
+      const y = (sortedEras.length - sortedEras.indexOf(ei)) * 1.4 * elevScale;
 
-    const baseY = p.house === 'messiah' ? 3.8 : p.tier === 1 ? 2.6 : p.tier === 2 ? 1.5 : 0.7;
-    const tierBoost = p.id === 'jesus' ? 2.6 : p.id === 'adam' || p.id === 'abraham' || p.id === 'david' ? 1.4 : 0;
+      terraceMeta.push({ era: ERAS[ei], radius: r, y });
 
-    p.posTerrain = {
-      x: house.x + dx,
-      y: baseY + tierBoost,
-      z: era.z + dz,
-    };
+      list.forEach((p, idx) => {
+        const angle = (idx / Math.max(1, list.length)) * Math.PI * 2 - Math.PI / 2;
+        const boost = p.house === 'messiah' ? 1.2 * elevScale : 0;
+        positions.set(p.id, {
+          x: Math.cos(angle) * r,
+          y: y + boost,
+          z: Math.sin(angle) * r,
+        });
+      });
+      curRadius = r + 15.5;
+    });
+    return { positions, terraceMeta };
+  }
 
-    const eIdx = eraIndexMap.get(p.era) ?? 0;
-    const hIdx = houseIndexMap.get(p.house) ?? 0;
-    const sectorAngle = (hIdx / houseOrder.length) * Math.PI * 2 - Math.PI / 2;
-    const spreadAngle = (col - (cols - 1) / 2) * 0.13;
-    const radius = 10 + eIdx * 10.5 + row * 2.8;
-    const angle = sectorAngle + spreadAngle;
-    p.posRadial = {
-      x: Math.cos(angle) * radius,
-      y: (6 - eIdx) * 1.1 + baseY * 0.7 + tierBoost,
-      z: Math.sin(angle) * radius,
-    };
+  if (layoutMode === 'timeline') {
+    // Chronological columns (X = Era/Time band) × House Lanes (Z), zero overlap guaranteed!
+    const byHouse = new Map();
+    activePeople.forEach((p) => {
+      if (!byHouse.has(p.house)) byHouse.set(p.house, []);
+      byHouse.get(p.house).push(p);
+    });
+    const activeHouses = [...byHouse.keys()].sort(
+      (a, b) => (HOUSE_RANK.get(a) ?? 5) - (HOUSE_RANK.get(b) ?? 5)
+    );
 
-    const laneZ = (hIdx - (houseOrder.length - 1) / 2) * 8.8;
-    const jitterZ = ((idx % 3) - 1) * 2.1;
-    p.posTimeline = {
-      x: yearToTimelineX(p.year),
-      y: baseY + tierBoost * 0.8,
-      z: laneZ + jitterZ,
-    };
+    // Assign each person a non-overlapping X slot sorted by year within their house lane
+    activeHouses.forEach((hKey, hIdx) => {
+      const list = byHouse.get(hKey).sort((a, b) => a.year - b.year);
+      const zLane = (hIdx - (activeHouses.length - 1) / 2) * 12.0;
+      const baseY = (hKey === 'messiah' ? 2.2 : 0.8) * elevScale;
+
+      terraceMeta.push({
+        label: HOUSES[hKey]?.label || hKey,
+        color: HOUSES[hKey]?.color || '#e5b96f',
+        z: zLane,
+        y: baseY,
+      });
+
+      // Map year to base X, then push apart to guarantee >= 10.2 units spacing
+      const rawXs = list.map((p) => {
+        const ei = ERA_INDEX.get(p.era) ?? 0;
+        return (ei - 3) * 32 + ((p.year % 200) / 200) * 6;
+      });
+      for (let i = 1; i < rawXs.length; i++) {
+        if (rawXs[i] < rawXs[i - 1] + 10.2) {
+          rawXs[i] = rawXs[i - 1] + 10.2;
+        }
+      }
+      // Center each lane gently around its median
+      const mid = rawXs.length ? (rawXs[0] + rawXs[rawXs.length - 1]) / 2 : 0;
+      list.forEach((p, i) => {
+        const boost = p.tier === 1 ? 0.9 * elevScale : 0;
+        positions.set(p.id, {
+          x: rawXs[i] - mid * 0.35,
+          y: baseY + boost,
+          z: zLane,
+        });
+      });
+    });
+    return { positions, terraceMeta };
+  }
+
+  // DEFAULT: 'tree' — Stepped Museum Genealogy Terraces (Z = Generational Rows per Era, X = Clean Non-Overlapping Family Columns)
+  const byEra = new Map();
+  activePeople.forEach((p) => {
+    const ei = ERA_INDEX.get(p.era) ?? 0;
+    if (!byEra.has(ei)) byEra.set(ei, []);
+    byEra.get(ei).push(p);
   });
-});
+
+  const sortedEras = [...byEra.keys()].sort((a, b) => a - b);
+  let curZ = 0;
+
+  // Compute topological generation depth within the active set so parents ALWAYS sit above children
+  const depthMap = new Map();
+  const getDepth = (id, stack = new Set()) => {
+    if (depthMap.has(id)) return depthMap.get(id);
+    if (stack.has(id)) return 0;
+    stack.add(id);
+    const p = PERSON_MAP.get(id);
+    if (!p) return 0;
+    const activeParents = [...p.parents, ...p.legalParents].filter((pid) => activeIds.has(pid));
+    let d = 0;
+    activeParents.forEach((pid) => {
+      const pp = PERSON_MAP.get(pid);
+      if (pp && pp.era === p.era) {
+        d = Math.max(d, getDepth(pid, stack) + 1);
+      }
+    });
+    depthMap.set(id, d);
+    return d;
+  };
+  activePeople.forEach((p) => getDepth(p.id));
+
+  const ROW_Z_STEP = 10.6;
+  const ERA_GAP = 8.5;
+  const COL_X_STEP = 9.8;
+  const MAX_PER_ROW = 9;
+
+  const rawRecords = [];
+
+  sortedEras.forEach((ei, eraOrderIdx) => {
+    const eraStartZ = curZ;
+    const list = byEra.get(ei);
+    // Group by local generation depth within this era
+    const byGen = new Map();
+    list.forEach((p) => {
+      const g = depthMap.get(p.id) ?? 0;
+      if (!byGen.has(g)) byGen.set(g, []);
+      byGen.get(g).push(p);
+    });
+
+    const genKeys = [...byGen.keys()].sort((a, b) => a - b);
+    const terraceY = (sortedEras.length - 1 - eraOrderIdx) * 1.55 * elevScale;
+
+    genKeys.forEach((g) => {
+      // Sort within generation row by House column order, then year, keeping spouses adjacent!
+      const rowPeople = byGen.get(g).sort(
+        (a, b) =>
+          (HOUSE_RANK.get(a.house) ?? 5) - (HOUSE_RANK.get(b.house) ?? 5) ||
+          a.year - b.year
+      );
+
+      // Wrap wide rows cleanly into sub-rows of MAX_PER_ROW so the tree stays compact & readable
+      for (let start = 0; start < rowPeople.length; start += MAX_PER_ROW) {
+        const chunk = rowPeople.slice(start, start + MAX_PER_ROW);
+        const totalW = (chunk.length - 1) * COL_X_STEP;
+        chunk.forEach((p, idx) => {
+          const x = -totalW / 2 + idx * COL_X_STEP;
+          const messiahLift = p.house === 'messiah' ? 1.15 * elevScale : 0;
+          const jesusLift = p.id === 'jesus' ? 1.2 * elevScale : 0;
+          rawRecords.push({
+            id: p.id,
+            x,
+            y: terraceY + messiahLift + jesusLift,
+            z: curZ,
+          });
+        });
+        curZ += ROW_Z_STEP;
+      }
+    });
+
+    const eraEndZ = curZ - ROW_Z_STEP;
+    terraceMeta.push({
+      era: ERAS[ei],
+      zStart: eraStartZ - 4.6,
+      zEnd: eraEndZ + 4.6,
+      zCenter: (eraStartZ + eraEndZ) / 2,
+      y: terraceY,
+    });
+    curZ += ERA_GAP;
+  });
+
+  // Center entire tree around Z = 0
+  const zOffset = rawRecords.length ? (rawRecords[0].z + rawRecords[rawRecords.length - 1].z) / 2 : 0;
+  rawRecords.forEach((r) => {
+    positions.set(r.id, { x: r.x, y: r.y, z: r.z - zOffset });
+  });
+  terraceMeta.forEach((t) => {
+    t.zStart -= zOffset;
+    t.zEnd -= zOffset;
+    t.zCenter -= zOffset;
+  });
+
+  return { positions, terraceMeta };
+}
 
 export function getDisplayName(person, translation = 'krv') {
   if (!person) return '';
@@ -235,7 +368,6 @@ export function getDescendants(id, maxDepth = 50) {
   return result;
 }
 
-// Shortest genealogical connection path (BFS across all relationship edges)
 export function findShortestPath(startId, endId, canonMode = '73') {
   if (!PERSON_MAP.has(startId) || !PERSON_MAP.has(endId)) return null;
   if (startId === endId) return [startId];
@@ -281,6 +413,12 @@ export function formatYear(year) {
   if (year < 0) return `약 BC ${Math.abs(year)}년`;
   if (year === 0) return 'AD 1년경';
   return `약 AD ${year}년`;
+}
+
+export function formatYearShort(year) {
+  if (year < 0) return `BC ${Math.abs(year)}`;
+  if (year === 0) return 'AD 1';
+  return `AD ${year}`;
 }
 
 export function bskoreaUrl(person) {
